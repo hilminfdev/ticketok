@@ -1,0 +1,117 @@
+const { SlashCommandBuilder, PermissionFlagsBits, ChannelType, InteractionContextType } = require('discord.js');
+
+const guildOnly = [InteractionContextType.Guild];
+
+// Commands available in every server.
+const publicCommands = [
+  new SlashCommandBuilder()
+    .setName('setup')
+    .setDescription('Set up tickets for this server')
+    .setDefaultMemberPermissions(PermissionFlagsBits.ManageGuild)
+    .setContexts(guildOnly)
+    .addChannelOption((o) =>
+      o.setName('category').setDescription('Category where ticket channels are created')
+        .addChannelTypes(ChannelType.GuildCategory).setRequired(true))
+    .addRoleOption((o) =>
+      o.setName('support_role').setDescription('Role that can see and handle tickets').setRequired(true))
+    .addChannelOption((o) =>
+      o.setName('log_channel').setDescription('Channel for ticket logs and transcripts')
+        .addChannelTypes(ChannelType.GuildText).setRequired(true))
+    .addChannelOption((o) =>
+      o.setName('vouch_channel').setDescription('Channel where vouches are posted (optional)')
+        .addChannelTypes(ChannelType.GuildText)),
+
+  new SlashCommandBuilder()
+    .setName('settings')
+    .setDescription('Show the current ticket settings')
+    .setDefaultMemberPermissions(PermissionFlagsBits.ManageGuild)
+    .setContexts(guildOnly),
+
+  new SlashCommandBuilder()
+    .setName('panel')
+    .setDescription('Post the "Create Ticket" panel')
+    .setDefaultMemberPermissions(PermissionFlagsBits.ManageGuild)
+    .setContexts(guildOnly)
+    .addChannelOption((o) =>
+      o.setName('channel').setDescription('Where to post the panel (default: this channel)')
+        .addChannelTypes(ChannelType.GuildText))
+    .addStringOption((o) => o.setName('title').setDescription('Panel title').setMaxLength(100))
+    .addStringOption((o) => o.setName('description').setDescription('Panel text').setMaxLength(1000))
+    .addStringOption((o) => o.setName('button').setDescription('Button label').setMaxLength(40)),
+
+  new SlashCommandBuilder()
+    .setName('close')
+    .setDescription('Close this ticket')
+    .setContexts(guildOnly)
+    .addStringOption((o) => o.setName('reason').setDescription('Why the ticket is closed').setMaxLength(300)),
+
+  new SlashCommandBuilder()
+    .setName('claim')
+    .setDescription('Claim this ticket (support only)')
+    .setContexts(guildOnly),
+
+  new SlashCommandBuilder()
+    .setName('add')
+    .setDescription('Add someone to this ticket (support only)')
+    .setContexts(guildOnly)
+    .addUserOption((o) => o.setName('user').setDescription('User to add').setRequired(true)),
+
+  new SlashCommandBuilder()
+    .setName('remove')
+    .setDescription('Remove someone from this ticket (support only)')
+    .setContexts(guildOnly)
+    .addUserOption((o) => o.setName('user').setDescription('User to remove').setRequired(true)),
+
+  new SlashCommandBuilder()
+    .setName('vouch')
+    .setDescription('Leave a vouch for someone')
+    .setContexts(guildOnly)
+    .addUserOption((o) => o.setName('user').setDescription('Who you are vouching for').setRequired(true))
+    .addIntegerOption((o) =>
+      o.setName('rating').setDescription('1 to 5 stars').setRequired(true).setMinValue(1).setMaxValue(5))
+    .addStringOption((o) =>
+      o.setName('message').setDescription('What went well').setRequired(true).setMinLength(3).setMaxLength(500)),
+
+  new SlashCommandBuilder()
+    .setName('vouches')
+    .setDescription("See someone's vouches")
+    .setContexts(guildOnly)
+    .addUserOption((o) => o.setName('user').setDescription('Leave empty to see yourself')),
+
+  new SlashCommandBuilder()
+    .setName('vouch-top')
+    .setDescription('Most vouched members in this server')
+    .setContexts(guildOnly),
+
+  new SlashCommandBuilder()
+    .setName('vouch-remove')
+    .setDescription('Delete a vouch by its ID')
+    .setDefaultMemberPermissions(PermissionFlagsBits.ManageGuild)
+    .setContexts(guildOnly)
+    .addIntegerOption((o) => o.setName('id').setDescription('Vouch ID (shown under each vouch)').setRequired(true).setMinValue(1)),
+
+  new SlashCommandBuilder()
+    .setName('help')
+    .setDescription('How to use Ticketok'),
+];
+
+// Commands only registered in the bot owner's own server (the one with the backup channel).
+const ownerCommands = [
+  new SlashCommandBuilder()
+    .setName('backup')
+    .setDescription('Owner: back up the database now')
+    .setDefaultMemberPermissions(PermissionFlagsBits.Administrator),
+
+  new SlashCommandBuilder()
+    .setName('restore')
+    .setDescription('Owner: restore the database from a backup file')
+    .setDefaultMemberPermissions(PermissionFlagsBits.Administrator)
+    .addAttachmentOption((o) => o.setName('file').setDescription('A ticketok-backup .json.gz file').setRequired(true))
+    .addBooleanOption((o) =>
+      o.setName('confirm').setDescription('Set to True. This replaces ALL current data.').setRequired(true)),
+];
+
+module.exports = {
+  publicCommands: publicCommands.map((c) => c.toJSON()),
+  ownerCommands: ownerCommands.map((c) => c.toJSON()),
+};
