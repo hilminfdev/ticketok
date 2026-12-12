@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Privacy Policy – Ticketok</title>
+<meta name="description" content="Privacy Policy for the Ticketok Discord bot.">
+<link rel="icon" href="logo.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600&family=Press+Start+2P&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="wrap">
+  <header class="site">
+    <img src="logo.svg" alt="Ticketok logo">
+    <a class="brand" href="./">TICKETOK</a>
+  </header>
+
+  <nav class="links" aria-label="Pages">
+    <a href="./">Home</a>
+    <a href="terms.html">Terms</a>
+    <a href="privacy.html" aria-current="page">Privacy</a>
+  </nav>
+
+  <main>
+    <h1>Privacy Policy</h1>
+    <p class="meta">Effective December 12, 2026</p>
+
+    <p>This policy explains what data the <strong>Ticketok</strong> Discord bot ("the bot", "we") collects and stores, what that data is used for, and how you can ask for it to be deleted. By adding or using the bot, you agree to this policy.</p>
+
+    <h2>1. Data we store</h2>
+    <p>The bot only stores what it needs to run the ticket system:</p>
+    <ul>
+      <li><strong>Server settings:</strong> the server ID, ticket category ID, support role ID, log channel ID, and the last ticket number. Admins provide these with the <code>/setup</code> command.</li>
+      <li><strong>Ticket data:</strong> the ticket number, ticket channel ID, the user ID of the ticket creator, the user ID of the staff member who claimed it, the reason entered when opening the ticket, the ticket status (open or closed), and when it was opened and closed.</li>
+    </ul>
+    <p>We do <strong>not</strong> store conversation content in our database, and we do not store email addresses, IP addresses, or payment details.</p>
+
+    <h2>2. Message content and transcripts</h2>
+    <p>When a ticket is closed, the bot reads the messages in that ticket channel to create a transcript file. The file is posted to the log channel the admin chose in the same server, and the ticket channel is then deleted. Discord holds the transcript in that server; it is not kept in our database, and that server's admins are responsible for it. The bot does not read messages outside ticket channels.</p>
+
+    <h2>3. How we use data</h2>
+    <ul>
+      <li>To open, manage, and close tickets.</li>
+      <li>To apply each server's own settings.</li>
+      <li>To prevent abuse, such as limiting each user to one open ticket.</li>
+      <li>To fix bugs and keep the bot running.</li>
+    </ul>
+    <p>We do not sell, rent, or share data with anyone for advertising or any other purpose.</p>
+
+    <h2>4. Where data is stored and third parties</h2>
+    <ul>
+      <li><strong>Discord</strong>, the platform the bot runs on; its use is covered by the <a href="https://discord.com/privacy" rel="noopener">Discord Privacy Policy</a>.</li>
+      <li><strong>Railway</strong>, the hosting service where the bot and its database run.</li>
+    </ul>
+    <p>Only the bot and its developer can access the database. The database is not exposed to the public internet.</p>
+
+    <h2>5. Backups</h2>
+    <p>To prevent data loss, the database is backed up automatically once a day to a private channel that only the developer can access. Backups are deleted automatically after 30 days.</p>
+
+    <h2>6. How long we keep data</h2>
+    <ul>
+      <li>Settings and ticket data are kept for as long as the bot is in that server.</li>
+      <li>When the bot is removed from a server, all of that server's data is deleted from the database. Copies in backups are gone within 30 days.</li>
+    </ul>
+
+    <h2>7. Your rights</h2>
+    <ul>
+      <li><strong>Server admins</strong> can delete all of their server's data at any time by removing the bot from the server.</li>
+      <li><strong>Any user</strong> can request a copy or deletion of the data linked to their Discord ID using the contact below. Requests are handled within 30 days.</li>
+    </ul>
+
+    <h2>8. Age requirements</h2>
+    <p>The bot follows Discord's minimum age requirements. We do not knowingly collect data from users below that age.</p>
+
+    <h2>9. Changes to this policy</h2>
+    <p>We may update this policy from time to time, and the "Effective" date above will change with it. Continuing to use the bot after a change means you accept the updated policy.</p>
+
+    <h2>10. Contact</h2>
+    <p>For privacy questions or requests, message <strong>@januaryel</strong> on Discord.</p>
+  </main>
+
+  <footer>Ticketok is not affiliated with Discord Inc.</footer>
+</div>
+</body>
+</html>
