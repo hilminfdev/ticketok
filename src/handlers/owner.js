@@ -12,7 +12,7 @@ async function backupNow(interaction) {
   if (!isOwner(interaction)) return reply(interaction, 'Only the bot owner can do this.');
   await interaction.deferReply({ flags: ephemeral });
   const counts = await backup.runBackup(interaction.client, `manual by ${interaction.user.username}`);
-  return interaction.editReply(counts ? `Backup posted. ${counts}` : 'Backup failed: check BACKUP_CHANNEL_ID.');
+  return interaction.editReply(counts ? `Backup sent. ${counts}` : 'Backup failed: I could not DM you. Check the logs on Railway.');
 }
 
 async function restore(interaction) {

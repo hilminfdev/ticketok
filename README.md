@@ -10,7 +10,7 @@ A simple Discord ticket and vouch bot. One bot, many servers: every server keeps
 - HTML transcript posted to the log channel on close
 - One open ticket per user
 - Vouches with a 1-5 rating, vouch channel, stats and leaderboard
-- Daily database backup to a private channel, kept for 30 days, with `/restore`
+- Daily database backup sent to the owner by DM, kept for 30 days, with `/restore`
 - Server data is deleted when the bot is removed
 
 ## Commands
@@ -25,7 +25,7 @@ A simple Discord ticket and vouch bot. One bot, many servers: every server keeps
 | `/vouch` | Everyone | Vouch for someone (once per person every 24 hours) |
 | `/vouches` `/vouch-top` | Everyone | See vouches |
 | `/vouch-remove` | Manage Server | Delete a vouch by ID |
-| `/backup` `/restore` | Bot owner only | Only appear in the server that holds the backup channel |
+| `/backup` `/restore` | Bot owner only | Used in DMs with the bot; refuse everyone except `OWNER_ID` |
 | `/help` | Everyone | Command list |
 
 ## 1. Discord Developer Portal
@@ -44,11 +44,9 @@ https://discord.com/oauth2/authorize?client_id=1581310898444968061&permissions=2
 
 Permissions: View Channels, Send Messages, Embed Links, Attach Files, Read Message History, Manage Channels, Manage Roles.
 
-## 2. Your backup channel
+## 2. Your user ID
 
-In your own server, make a private text channel (for example `#ticketok-backups`) that only you and the bot can see. Turn on Developer Mode in Discord (Settings > Advanced), then right-click:
-- the channel > Copy Channel ID (this is `BACKUP_CHANNEL_ID`)
-- your name > Copy User ID (this is `OWNER_ID`)
+Turn on Developer Mode in Discord (Settings > Advanced), then right-click your name > Copy User ID. This is `OWNER_ID`. Backups are sent to your DMs, so keep "Allow DMs from server members" on in at least one server you share with the bot.
 
 ## 3. Railway
 
@@ -61,8 +59,7 @@ In your own server, make a private text channel (for example `#ticketok-backups`
 |---|---|
 | `DISCORD_TOKEN` | your bot token |
 | `DATABASE_URL` | `${{Postgres.DATABASE_URL}}` |
-| `OWNER_ID` | your user ID |
-| `BACKUP_CHANNEL_ID` | your backup channel ID |
+| `OWNER_ID` | your user ID (optional, turns on backups) |
 
 5. Deploy. The logs should show `Logged in as Ticketok#...`. Tables are created automatically.
 
@@ -79,12 +76,12 @@ Every push to `main` redeploys the bot automatically.
 
 ## Backups
 
-- A `.json.gz` backup is posted to the backup channel every day at `BACKUP_HOUR_UTC` (default 20:00 UTC = 03:00 WIB).
-- Backups older than `BACKUP_RETENTION_DAYS` (default 30) are deleted automatically.
-- `/backup` makes one right away.
-- `/restore file:<backup> confirm:True` replaces all data with that backup. A safety backup of the current data is posted first.
+- A `.json.gz` backup of the whole database (every server) is sent to your DMs every day at `BACKUP_HOUR_UTC` (default 20:00 UTC = 03:00 WIB).
+- Backups older than `BACKUP_RETENTION_DAYS` (default 30) are deleted from the DM automatically.
+- In your DM with the bot, `/backup` sends one right away.
+- `/restore file:<backup> confirm:True` (in the DM) replaces all data with that backup. A safety backup of the current data is sent first.
 
-You can also download any backup file from the channel and keep it somewhere else.
+You can also download any backup file from the DM and keep it somewhere else.
 
 ## Run locally (optional)
 

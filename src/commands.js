@@ -1,4 +1,6 @@
-const { SlashCommandBuilder, PermissionFlagsBits, ChannelType, InteractionContextType } = require('discord.js');
+const {
+  SlashCommandBuilder, PermissionFlagsBits, ChannelType, InteractionContextType, ApplicationIntegrationType,
+} = require('discord.js');
 
 const guildOnly = [InteractionContextType.Guild];
 
@@ -95,17 +97,20 @@ const publicCommands = [
     .setDescription('How to use Ticketok'),
 ];
 
-// Commands only registered in the bot owner's own server (the one with the backup channel).
+// Owner-only commands. They only appear in DMs with the bot, and refuse anyone except OWNER_ID.
+const dmOnly = [InteractionContextType.BotDM];
 const ownerCommands = [
   new SlashCommandBuilder()
     .setName('backup')
-    .setDescription('Owner: back up the database now')
-    .setDefaultMemberPermissions(PermissionFlagsBits.Administrator),
+    .setDescription('Bot owner only: send a database backup to your DMs now')
+    .setContexts(dmOnly)
+    .setIntegrationTypes([ApplicationIntegrationType.GuildInstall]),
 
   new SlashCommandBuilder()
     .setName('restore')
-    .setDescription('Owner: restore the database from a backup file')
-    .setDefaultMemberPermissions(PermissionFlagsBits.Administrator)
+    .setDescription('Bot owner only: restore the database from a backup file')
+    .setContexts(dmOnly)
+    .setIntegrationTypes([ApplicationIntegrationType.GuildInstall])
     .addAttachmentOption((o) => o.setName('file').setDescription('A ticketok-backup .json.gz file').setRequired(true))
     .addBooleanOption((o) =>
       o.setName('confirm').setDescription('Set to True. This replaces ALL current data.').setRequired(true)),

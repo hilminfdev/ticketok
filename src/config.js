@@ -12,10 +12,8 @@ function required(name) {
 module.exports = {
   token: required('DISCORD_TOKEN'),
   databaseUrl: required('DATABASE_URL'),
-  // Your own Discord user ID. Only this user can run /backup and /restore.
+  // Your own Discord user ID. Daily backups are sent to you by DM, and only you can run /backup and /restore.
   ownerId: process.env.OWNER_ID || null,
-  // A private channel in your own server. Daily backups are posted here.
-  backupChannelId: process.env.BACKUP_CHANNEL_ID || null,
   // Hour of the day (UTC, 0-23) when the daily backup runs. Default 20 = 03:00 WIB.
   backupHourUtc: Number.parseInt(process.env.BACKUP_HOUR_UTC ?? '20', 10),
   // Backups older than this are deleted from the backup channel.

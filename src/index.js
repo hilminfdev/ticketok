@@ -48,20 +48,14 @@ client.once(Events.ClientReady, async (c) => {
   console.log(`[bot] Logged in as ${c.user.tag} in ${c.guilds.cache.size} servers`);
   c.user.setActivity('/help', { type: ActivityType.Listening });
 
-  await c.application.commands.set(publicCommands);
-  console.log(`[bot] Registered ${publicCommands.length} global commands`);
+  await c.application.commands.set([...publicCommands, ...ownerCommands]);
+  console.log(`[bot] Registered ${publicCommands.length + ownerCommands.length} global commands`);
 
-  // Owner-only commands go to the server that holds the backup channel, so nobody else sees them.
-  if (config.backupChannelId) {
-    const channel = await c.channels.fetch(config.backupChannelId).catch(() => null);
-    if (channel?.guild) {
-      await channel.guild.commands.set(ownerCommands);
-      console.log(`[bot] Registered owner commands in ${channel.guild.name}`);
-    } else {
-      console.warn('[bot] Could not find BACKUP_CHANNEL_ID, owner commands not registered.');
-    }
+  // Clear owner commands left in a server by the earlier version.
+  for (const guild of c.guilds.cache.values()) {
+    const cmds = await guild.commands.fetch().catch(() => null);
+    if (cmds?.size) await guild.commands.set([]).catch(() => {});
   }
-  if (!config.ownerId) console.warn('[bot] OWNER_ID not set: /backup and /restore will refuse everyone.');
 
   backup.scheduleDaily(c);
 });
@@ -72,7 +66,8 @@ client.on(Events.InteractionCreate, async (interaction) => {
   else if (interaction.isButton() || interaction.isModalSubmit()) handler = componentHandlers[interaction.customId];
   if (!handler) return;
 
-  if (!interaction.inGuild() && interaction.commandName !== 'help') {
+  const dmAllowed = ['help', 'backup', 'restore'];
+  if (!interaction.inGuild() && !dmAllowed.includes(interaction.commandName)) {
     return reply(interaction, 'Use this inside a server.').catch(() => {});
   }
 

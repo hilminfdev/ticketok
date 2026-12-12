@@ -59,11 +59,13 @@ async function importData(data) {
   }
 }
 
+// Sends the backup file to the owner by DM.
 async function runBackup(client, reason = 'daily') {
-  if (!config.backupChannelId) return null;
-  const channel = await client.channels.fetch(config.backupChannelId).catch(() => null);
-  if (!channel?.isTextBased()) {
-    console.error('[backup] BACKUP_CHANNEL_ID is not a text channel the bot can see.');
+  if (!config.ownerId) return null;
+  const owner = await client.users.fetch(config.ownerId).catch(() => null);
+  const channel = owner ? await owner.createDM().catch(() => null) : null;
+  if (!channel) {
+    console.error('[backup] Could not open a DM with OWNER_ID. Check the ID and that the bot shares a server with you.');
     return null;
   }
 
@@ -71,7 +73,12 @@ async function runBackup(client, reason = 'daily') {
   const stamp = data.created_at.replace(/[:.]/g, '-').slice(0, 19);
   const file = new AttachmentBuilder(pack(data), { name: `ticketok-backup-${stamp}.json.gz` });
   const counts = Object.entries(data.tables).map(([t, rows]) => `${t}: ${rows.length}`).join(', ');
-  await channel.send({ content: `Backup (${reason}) - ${counts}`, files: [file] });
+  try {
+    await channel.send({ content: `Backup (${reason}) - ${counts}`, files: [file] });
+  } catch (err) {
+    console.error('[backup] Could not DM the backup. Allow DMs from server members in a server you share with the bot.', err.message);
+    return null;
+  }
   console.log(`[backup] Posted ${reason} backup (${counts})`);
 
   await pruneOldBackups(channel, client.user.id);
@@ -96,8 +103,8 @@ async function pruneOldBackups(channel, botId) {
 
 // Runs once a day at BACKUP_HOUR_UTC.
 function scheduleDaily(client) {
-  if (!config.backupChannelId) {
-    console.warn('[backup] BACKUP_CHANNEL_ID not set: automatic backups are off.');
+  if (!config.ownerId) {
+    console.warn('[backup] OWNER_ID not set: automatic backups are off.');
     return;
   }
   const next = () => {
@@ -117,7 +124,7 @@ function scheduleDaily(client) {
     }, next());
   };
   loop();
-  console.log(`[backup] Daily backup scheduled at ${String(config.backupHourUtc).padStart(2, '0')}:00 UTC.`);
+  console.log(`[backup] Daily backup to the owner's DMs at ${String(config.backupHourUtc).padStart(2, '0')}:00 UTC.`);
 }
 
 module.exports = { exportData, importData, pack, unpack, runBackup, scheduleDaily };
