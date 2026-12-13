@@ -4,7 +4,7 @@ const db = require('./db');
 const config = require('./config');
 
 const TABLES = {
-  guild_config: ['guild_id', 'category_id', 'support_role_id', 'log_channel_id', 'vouch_channel_id', 'ticket_counter', 'updated_at'],
+  guild_config: ['guild_id', 'category_id', 'support_role_id', 'log_channel_id', 'vouch_channel_id', 'ticket_counter', 'form_enabled', 'form_title', 'form_fields', 'updated_at'],
   tickets: ['id', 'guild_id', 'channel_id', 'user_id', 'number', 'reason', 'status', 'claimed_by', 'closed_by', 'created_at', 'closed_at'],
   vouches: ['id', 'guild_id', 'target_id', 'author_id', 'rating', 'message', 'channel_id', 'message_id', 'ticket_id', 'created_at'],
 };
@@ -39,9 +39,15 @@ async function importData(data) {
     for (const [table, cols] of Object.entries(TABLES)) {
       const rows = data.tables[table] ?? [];
       for (const row of rows) {
-        const values = cols.map((c) => row[c] ?? null);
-        const placeholders = cols.map((_, i) => `$${i + 1}`).join(', ');
-        await client.query(`INSERT INTO ${table} (${cols.join(', ')}) VALUES (${placeholders})`, values);
+        // Only columns present in the file, so older backups fall back to column defaults.
+        const present = cols.filter((c) => row[c] !== undefined);
+        // JSON columns must go in as text, or pg turns arrays into Postgres arrays.
+        const values = present.map((c) => {
+          const v = row[c];
+          return v !== null && typeof v === 'object' ? JSON.stringify(v) : v;
+        });
+        const placeholders = present.map((_, i) => `$${i + 1}`).join(', ');
+        await client.query(`INSERT INTO ${table} (${present.join(', ')}) VALUES (${placeholders})`, values);
       }
       counts[table] = rows.length;
     }

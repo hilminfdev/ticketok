@@ -42,6 +42,40 @@ const publicCommands = [
     .addStringOption((o) => o.setName('button').setDescription('Button label').setMaxLength(40)),
 
   new SlashCommandBuilder()
+    .setName('form')
+    .setDescription('Change the form members fill in when opening a ticket')
+    .setDefaultMemberPermissions(PermissionFlagsBits.ManageGuild)
+    .setContexts(guildOnly)
+    .addSubcommand((s) => s.setName('view').setDescription('Show the current form'))
+    .addSubcommand((s) => s.setName('toggle').setDescription('Turn the form on or off')
+      .addBooleanOption((o) => o.setName('enabled').setDescription('Off = tickets open straight away, no questions').setRequired(true)))
+    .addSubcommand((s) => s.setName('title').setDescription('Change the form title')
+      .addStringOption((o) => o.setName('text').setDescription('New title').setRequired(true).setMaxLength(45)))
+    .addSubcommand((s) => s.setName('add').setDescription('Add a question to the form (max 5)')
+      .addStringOption((o) => o.setName('label').setDescription('The question').setRequired(true).setMaxLength(45))
+      .addStringOption((o) => o.setName('type').setDescription('How members answer').setRequired(true).addChoices(
+        { name: 'Short text', value: 'short' },
+        { name: 'Long text', value: 'paragraph' },
+        { name: 'Member (pick someone from the server)', value: 'user' },
+        { name: 'Dropdown (pick from your options)', value: 'choice' },
+      ))
+      .addBooleanOption((o) => o.setName('required').setDescription('Must be filled in (default: yes)'))
+      .addStringOption((o) => o.setName('hint').setDescription('Small text under the question').setMaxLength(100))
+      .addStringOption((o) => o.setName('options').setDescription('Dropdown only: options separated by commas, e.g. Buy, Sell, Trade').setMaxLength(1500))
+      .addBooleanOption((o) => o.setName('add_to_ticket').setDescription('Member only: add the picked member to the ticket (default: yes)')))
+    .addSubcommand((s) => s.setName('remove').setDescription('Remove a question')
+      .addIntegerOption((o) => o.setName('number').setDescription('Question number from /form view').setRequired(true).setMinValue(1).setMaxValue(5)))
+    .addSubcommand((s) => s.setName('reset').setDescription('Go back to the default form')),
+
+  new SlashCommandBuilder()
+    .setName('vouch-channel')
+    .setDescription('Choose where vouches are posted, or leave empty to turn vouches off')
+    .setDefaultMemberPermissions(PermissionFlagsBits.ManageGuild)
+    .setContexts(guildOnly)
+    .addChannelOption((o) =>
+      o.setName('channel').setDescription('Vouch channel (empty = vouches off)').addChannelTypes(ChannelType.GuildText)),
+
+  new SlashCommandBuilder()
     .setName('close')
     .setDescription('Close this ticket')
     .setContexts(guildOnly)

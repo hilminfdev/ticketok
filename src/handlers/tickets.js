@@ -1,8 +1,8 @@
 const {
-  ActionRowBuilder, ButtonBuilder, ButtonStyle, ModalBuilder, TextInputBuilder, TextInputStyle,
-  ChannelType, PermissionFlagsBits: P,
+  ActionRowBuilder, ButtonBuilder, ButtonStyle, ChannelType, PermissionFlagsBits: P,
 } = require('discord.js');
 const db = require('../db');
+const form = require('../form');
 const { embed, reply, isStaff, ticketName, ephemeral } = require('../util');
 const { buildTranscript } = require('../transcript');
 const { requestVouch } = require('./vouches');
@@ -18,7 +18,7 @@ function ticketButtons() {
   );
 }
 
-// Button on the panel: check first, then ask for a reason.
+// Button on the panel: check first, then show the form (or open the ticket if the form is off).
 async function openModal(interaction) {
   const config = await db.getConfig(interaction.guildId);
   if (!config?.category_id) return reply(interaction, 'Tickets are not set up here yet. Ask an admin to run /setup.');
@@ -35,28 +35,25 @@ async function openModal(interaction) {
     else await db.deleteTicket(open.id);
   }
 
-  const modal = new ModalBuilder().setCustomId('ticket:modal').setTitle('Open a ticket').addComponents(
-    new ActionRowBuilder().addComponents(
-      new TextInputBuilder()
-        .setCustomId('reason')
-        .setLabel('What do you need help with?')
-        .setStyle(TextInputStyle.Paragraph)
-        .setMinLength(3)
-        .setMaxLength(500)
-        .setRequired(true),
-    ),
-  );
-  return interaction.showModal(modal);
+  // Form turned off (or emptied): open the ticket straight away.
+  const f = form.formOf(config);
+  if (!f.enabled || !f.fields.length) return create(interaction);
+  return interaction.showModal(form.buildModal(config, 'ticket:modal'));
 }
 
+// Runs after the form is submitted, or straight from the button when the form is off.
 async function create(interaction) {
   await interaction.deferReply({ flags: ephemeral });
   const guild = interaction.guild;
   const config = await db.getConfig(guild.id);
   if (!config?.category_id) return interaction.editReply('Tickets are not set up here yet.');
 
-  const reason = interaction.fields.getTextInputValue('reason').trim();
-  const ticket = await db.createTicket(guild.id, interaction.user.id, reason);
+  const { answers, addUsers } = interaction.isModalSubmit()
+    ? form.readAnswers(config, interaction.fields)
+    : { answers: [], addUsers: [] };
+  const extraUsers = [...new Set(addUsers)].filter((id) => id !== interaction.user.id && id !== guild.members.me.id);
+
+  const ticket = await db.createTicket(guild.id, interaction.user.id, form.answersText(answers));
   if (!ticket) {
     const open = await db.getOpenTicketByUser(guild.id, interaction.user.id);
     return interaction.editReply(open?.channel_id ? `You already have an open ticket: <#${open.channel_id}>` : 'You already have an open ticket.');
@@ -72,6 +69,7 @@ async function create(interaction) {
       permissionOverwrites: [
         { id: guild.id, deny: [P.ViewChannel] },
         { id: interaction.user.id, allow: USER_PERMS },
+        ...extraUsers.map((id) => ({ id, allow: USER_PERMS })),
         { id: config.support_role_id, allow: STAFF_PERMS },
         { id: guild.members.me.id, allow: BOT_PERMS },
       ],
@@ -84,14 +82,17 @@ async function create(interaction) {
 
   await db.setTicketChannel(ticket.id, channel.id);
 
+  const welcome = embed('Thanks for reaching out. A member of the support team will reply soon.', `Ticket #${ticket.number}`);
+  for (const a of answers.slice(0, 25)) {
+    welcome.addFields({ name: a.label.slice(0, 256), value: (a.value ?? '-').slice(0, 1024) });
+  }
+
+  const pinged = [interaction.user.id, ...extraUsers];
   await channel.send({
-    content: `${interaction.user} <@&${config.support_role_id}>`,
-    embeds: [embed(
-      `Thanks for reaching out. A member of the support team will reply soon.\n\n**Reason**\n${reason}`,
-      `Ticket #${ticket.number}`,
-    )],
+    content: `${pinged.map((id) => `<@${id}>`).join(' ')} <@&${config.support_role_id}>`,
+    embeds: [welcome],
     components: [ticketButtons()],
-    allowedMentions: { users: [interaction.user.id], roles: [config.support_role_id] },
+    allowedMentions: { users: pinged, roles: [config.support_role_id] },
   });
 
   return interaction.editReply(`Your ticket is open: ${channel}`);
@@ -186,7 +187,7 @@ async function close(interaction, reason) {
       { name: 'Opened by', value: `<@${ticket.user_id}>`, inline: true },
       { name: 'Closed by', value: `${interaction.user}`, inline: true },
       { name: 'Claimed by', value: closed.claimed_by ? `<@${closed.claimed_by}>` : 'Nobody', inline: true },
-      { name: 'Reason opened', value: (ticket.reason || '-').slice(0, 1000) },
+      { name: 'Form answers', value: (ticket.reason || '-').slice(0, 1000) },
       { name: 'Reason closed', value: (reason || '-').slice(0, 1000) },
       { name: 'Vouch request', value: vouchNote },
     ).setTimestamp();

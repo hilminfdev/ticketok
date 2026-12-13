@@ -34,7 +34,7 @@
     <p>The bot only stores what it needs to run the ticket system:</p>
     <ul>
       <li><strong>Server settings:</strong> the server ID, ticket category ID, support role ID, log channel ID, and the last ticket number. Admins provide these with the <code>/setup</code> command.</li>
-      <li><strong>Ticket data:</strong> the ticket number, ticket channel ID, the user ID of the ticket creator, the user ID of the staff member who claimed it, the reason entered when opening the ticket, the ticket status (open or closed), and when it was opened and closed.</li>
+      <li><strong>Ticket data:</strong> the ticket number, ticket channel ID, the user ID of the ticket creator, the user ID of the staff member who claimed it, the answers given in the ticket form (these can include another member the creator picks, who is then added to the ticket), the ticket status (open or closed), and when it was opened and closed.</li>
       <li><strong>Vouches:</strong> the user ID of the person who opened the ticket and gave the vouch, the user ID of the staff member who handled the ticket, the ticket it belongs to, the rating (1 to 5), the review written, the ID of the posted vouch message, and when it was made. Vouches are posted publicly in the vouch channel the server admins chose, and admins can delete any vouch with <code>/vouch-remove</code>.</li>
     </ul>
     <p>We do <strong>not</strong> store conversation content in our database, and we do not store email addresses, IP addresses, or payment details.</p>

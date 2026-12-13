@@ -60,6 +60,11 @@ async function init() {
     );
     CREATE INDEX IF NOT EXISTS vouches_target ON vouches (guild_id, target_id);
 
+    -- Ticket form settings per server (see src/form.js).
+    ALTER TABLE guild_config ADD COLUMN IF NOT EXISTS form_enabled BOOLEAN NOT NULL DEFAULT true;
+    ALTER TABLE guild_config ADD COLUMN IF NOT EXISTS form_title TEXT;
+    ALTER TABLE guild_config ADD COLUMN IF NOT EXISTS form_fields JSONB;
+
     -- Each vouch belongs to one closed ticket, and a ticket can only be vouched once.
     ALTER TABLE vouches ADD COLUMN IF NOT EXISTS ticket_id INTEGER;
     CREATE UNIQUE INDEX IF NOT EXISTS vouches_one_per_ticket ON vouches (ticket_id) WHERE ticket_id IS NOT NULL;
@@ -87,6 +92,29 @@ async function saveConfig(guildId, { categoryId, supportRoleId, logChannelId, vo
     [guildId, categoryId, supportRoleId, logChannelId, vouchChannelId],
   );
   return rows[0];
+}
+
+async function setVouchChannel(guildId, channelId) {
+  const { rows } = await query(
+    'UPDATE guild_config SET vouch_channel_id = $2, updated_at = now() WHERE guild_id = $1 RETURNING *',
+    [guildId, channelId],
+  );
+  return rows[0] || null;
+}
+
+// Pass only the keys to change: enabled (boolean), title (string or null), fields (array or null).
+async function updateForm(guildId, { enabled, title, fields }) {
+  const sets = [];
+  const params = [guildId];
+  if (enabled !== undefined) { params.push(enabled); sets.push(`form_enabled = $${params.length}`); }
+  if (title !== undefined) { params.push(title); sets.push(`form_title = $${params.length}`); }
+  if (fields !== undefined) { params.push(fields === null ? null : JSON.stringify(fields)); sets.push(`form_fields = $${params.length}::jsonb`); }
+  if (!sets.length) return getConfig(guildId);
+  const { rows } = await query(
+    `UPDATE guild_config SET ${sets.join(', ')}, updated_at = now() WHERE guild_id = $1 RETURNING *`,
+    params,
+  );
+  return rows[0] || null;
 }
 
 async function deleteGuildData(guildId) {
@@ -230,6 +258,8 @@ module.exports = {
   init,
   getConfig,
   saveConfig,
+  setVouchChannel,
+  updateForm,
   deleteGuildData,
   getOpenTicketByUser,
   getTicketByChannel,

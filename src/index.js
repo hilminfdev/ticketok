@@ -8,6 +8,7 @@ const admin = require('./handlers/admin');
 const tickets = require('./handlers/tickets');
 const vouches = require('./handlers/vouches');
 const owner = require('./handlers/owner');
+const formCmd = require('./handlers/form');
 
 const client = new Client({
   intents: [
@@ -22,6 +23,8 @@ const commandHandlers = {
   setup: admin.setup,
   settings: admin.settings,
   panel: admin.panel,
+  form: formCmd.form,
+  'vouch-channel': formCmd.vouchChannel,
   help: admin.help,
   close: (i) => tickets.close(i, i.options.getString('reason')),
   claim: tickets.claim,
@@ -41,6 +44,8 @@ const componentHandlers = {
   'ticket:close': tickets.askClose,
   'ticket:close-confirm': (i) => tickets.close(i, null),
   'ticket:close-cancel': tickets.cancelClose,
+  'form:preview': formCmd.preview,
+  'form:preview-submit': formCmd.previewSubmit,
   'vouch:rate': vouches.rateButton,
   'vouch:modal': vouches.submitVouch,
 };

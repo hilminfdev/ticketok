@@ -4,7 +4,7 @@ A simple Discord ticket and vouch bot. One bot, many servers: every server keeps
 
 ## Features
 
-- Ticket panel with a button and a short reason form
+- Ticket panel with a button and a form you can change per server with `/form`: turn it off, rename it, and add up to 5 questions (short text, long text, pick a member, or a dropdown). A picked member can be added to the ticket automatically.
 - Private ticket channels (ticket creator + support role only)
 - Claim, add/remove users, close with confirmation
 - HTML transcript posted to the log channel on close
@@ -20,6 +20,8 @@ A simple Discord ticket and vouch bot. One bot, many servers: every server keeps
 | `/setup` | Manage Server | Ticket category, support role, log channel, vouch channel |
 | `/panel` | Manage Server | Post the Create Ticket panel (title, text and button are optional) |
 | `/settings` | Manage Server | Show the current setup |
+| `/form view` `toggle` `title` `add` `remove` `reset` | Manage Server | Change the ticket form, with a Preview button |
+| `/vouch-channel` | Manage Server | Where vouches are posted (empty = vouches off) |
 | `/claim` `/add` `/remove` | Support role | Inside a ticket |
 | `/close` | Ticket creator or support | Close and save a transcript |
 | `/vouches` `/vouch-top` | Everyone | See vouches |
@@ -70,6 +72,16 @@ Every push to `main` redeploys the bot automatically.
 
 1. `/setup` and pick the category, support role, log channel, and (optional) vouch channel.
 2. `/panel` in the channel where members should open tickets.
+3. Optional: `/form` to change the questions, `/vouch-channel` to pick or change the vouch channel.
+
+Example for a middleman server:
+
+```
+/form title text:Midman request
+/form add label:Who are you trading with? type:Member hint:They will be added to the ticket
+/form add label:Type type:Dropdown options:Buy, Sell, Trade
+/form add label:Item and price type:Short text
+```
 
 `/setup` checks the bot's permissions and tells you exactly what is missing.
 
