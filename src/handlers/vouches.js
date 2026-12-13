@@ -3,22 +3,49 @@ const {
   PermissionFlagsBits: P,
 } = require('discord.js');
 const db = require('../db');
+const form = require('../form');
 const { embed, reply, stars, missingPerms } = require('../util');
 
 // How long the opener has to leave a vouch after the ticket is closed.
 const VOUCH_WINDOW_DAYS = 7;
 
-// The person being vouched for: whoever claimed the ticket, or else the staff member who closed it.
-function vouchTarget(ticket) {
-  const id = ticket.claimed_by || ticket.closed_by;
+// The person being vouched for: whoever claimed the ticket. If claiming is optional on this server
+// and nobody claimed it, the staff member who closed it.
+function vouchTarget(ticket, config) {
+  const id = config?.require_claim ? ticket.claimed_by : (ticket.claimed_by || ticket.closed_by);
   if (!id || id === ticket.user_id) return null;
   return id;
+}
+
+// Card wording each server can change with /vouch-settings.
+function cardLabels(config) {
+  return {
+    title: config?.vouch_title || 'Vouch',
+    staff: config?.vouch_staff_label || 'Handled by',
+    customer: config?.vouch_customer_label || 'From',
+  };
+}
+
+function buildVouchCard({ config, ticketNumber, rating, message, authorId, targetId, targetUser, total, vouchId, answers }) {
+  const l = cardLabels(config);
+  const name = targetUser?.username ?? 'staff';
+  const card = embed(message)
+    .setAuthor({ name: `${l.title}  |  ${name}`.slice(0, 256), iconURL: targetUser?.displayAvatarURL() })
+    .addFields(
+      { name: 'Rating', value: `${stars(rating)}  (${rating}/5)`, inline: true },
+      { name: l.customer.slice(0, 256), value: `<@${authorId}>`, inline: true },
+      { name: l.staff.slice(0, 256), value: `<@${targetId}>`, inline: true },
+      ...(answers ?? []).slice(0, 20).map((a) => ({ name: a.label.slice(0, 256), value: String(a.value).slice(0, 1024) })),
+    )
+    .setFooter({ text: `Ticket #${ticketNumber}  |  Vouch ID ${vouchId}  |  ${name} has ${total} vouch${total === 1 ? '' : 'es'}` })
+    .setTimestamp();
+  return card;
 }
 
 // Called when a ticket closes. DMs the opener a 1-5 rating prompt.
 // Returns 'sent', 'dm-closed' or 'skipped' (no vouch channel, or nobody from staff handled it).
 async function requestVouch(guild, ticket, config) {
-  const targetId = vouchTarget(ticket);
+  const targetId = vouchTarget(ticket, config);
   if (!config?.vouch_channel_id || !targetId) return 'skipped';
 
   const [opener, target] = await Promise.all([
@@ -36,7 +63,9 @@ async function requestVouch(guild, ticket, config) {
   );
   const card = embed(
     [
-      `Your ticket #${ticket.number} in **${guild.name}** was handled by **${target.username}**.`,
+      `Your ticket #${ticket.number} in **${guild.name}** is closed.`,
+      `${cardLabels(config).staff}: **${target.username}**`,
+      '',
       'How did it go? Pick a rating, then write a short review. It will be posted in the server\'s vouch channel.',
       '',
       `You can do this within ${VOUCH_WINDOW_DAYS} days.`,
@@ -108,7 +137,7 @@ async function submitVouch(interaction) {
 
   const guild = interaction.client.guilds.cache.get(ticket.guild_id);
   const config = await db.getConfig(ticket.guild_id);
-  const targetId = vouchTarget(ticket);
+  const targetId = vouchTarget(ticket, config);
   const channel = guild && config?.vouch_channel_id
     ? await guild.channels.fetch(config.vouch_channel_id).catch(() => null)
     : null;
@@ -126,15 +155,18 @@ async function submitVouch(interaction) {
   const target = await interaction.client.users.fetch(targetId).catch(() => null);
   const stats = await db.vouchStats(ticket.guild_id, targetId);
   const name = target?.username ?? 'staff';
-  const card = embed(message)
-    .setAuthor({ name: `Vouch for ${name}`, iconURL: target?.displayAvatarURL() })
-    .addFields(
-      { name: 'Rating', value: `${stars(rating)}  (${rating}/5)`, inline: true },
-      { name: 'From', value: `<@${interaction.user.id}>`, inline: true },
-      { name: 'For', value: `<@${targetId}>`, inline: true },
-    )
-    .setFooter({ text: `Ticket #${ticket.number}  |  Vouch ID ${saved.id}  |  ${name} now has ${stats.total} vouch${stats.total === 1 ? '' : 'es'}` })
-    .setTimestamp();
+  const card = buildVouchCard({
+    config,
+    ticketNumber: ticket.number,
+    rating,
+    message,
+    authorId: interaction.user.id,
+    targetId,
+    targetUser: target,
+    total: stats.total,
+    vouchId: saved.id,
+    answers: form.answersForVouch(config, ticket),
+  });
 
   const posted = await channel.send({ embeds: [card], allowedMentions: { parse: [] } });
   await db.setVouchMessage(saved.id, channel.id, posted.id);
@@ -185,4 +217,4 @@ async function remove(interaction) {
   return reply(interaction, `Vouch ${id} (from <@${removed.author_id}> for <@${removed.target_id}>) was deleted.`);
 }
 
-module.exports = { requestVouch, rateButton, submitVouch, vouches, top, remove };
+module.exports = { requestVouch, rateButton, submitVouch, vouches, top, remove, buildVouchCard, cardLabels };

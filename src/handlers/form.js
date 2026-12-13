@@ -2,6 +2,7 @@ const { ActionRowBuilder, ButtonBuilder, ButtonStyle, PermissionFlagsBits: P } =
 const db = require('../db');
 const form = require('../form');
 const { embed, reply, missingPerms } = require('../util');
+const { buildVouchCard, cardLabels } = require('./vouches');
 
 async function needConfig(interaction) {
   const config = await db.getConfig(interaction.guildId);
@@ -52,28 +53,56 @@ async function add(interaction) {
     return reply(interaction, `A form can have at most ${form.MAX_FIELDS} fields. Remove one first with /form remove.`);
   }
 
-  const type = interaction.options.getString('type', true);
+  const o = interaction.options;
   const field = {
     id: form.newFieldId(),
-    label: interaction.options.getString('label', true).trim(),
-    type,
-    required: interaction.options.getBoolean('required') ?? true,
+    label: o.getString('label', true).trim(),
+    type: o.getString('type', true),
+    required: o.getBoolean('required') ?? true,
+    hint: o.getString('hint')?.trim() || undefined,
+    options: form.parseOptions(o.getString('options')),
+    add_to_ticket: o.getBoolean('add_to_ticket') ?? undefined,
+    show_in_vouch: o.getBoolean('show_in_vouch') ?? false,
   };
-  const hint = interaction.options.getString('hint')?.trim();
-  if (hint) field.hint = hint;
-
-  if (type === 'choice') {
-    const raw = interaction.options.getString('options') ?? '';
-    const options = [...new Set(raw.split(',').map((o) => o.trim()).filter(Boolean))];
-    if (options.length < 1) return reply(interaction, 'A Dropdown needs options, separated by commas. Example: `Buy, Sell, Trade`');
-    if (options.length > 25) return reply(interaction, 'A Dropdown can have at most 25 options.');
-    if (options.some((o) => o.length > 100)) return reply(interaction, 'Each option can be at most 100 characters.');
-    field.options = options;
-  }
-  if (type === 'user') field.add_to_ticket = interaction.options.getBoolean('add_to_ticket') ?? true;
+  const problem = form.validateField(field);
+  if (problem) return reply(interaction, problem);
 
   const updated = await db.updateForm(interaction.guildId, { fields: [...current, field] });
   return reply(interaction, overview(updated, `Added **${field.label}**.`));
+}
+
+// Change only what is given; everything else about the question stays the same.
+async function edit(interaction) {
+  const config = await needConfig(interaction);
+  if (!config) return;
+  const current = form.formOf(config).fields.map((f) => ({ ...f }));
+  const n = interaction.options.getInteger('number', true);
+  if (n < 1 || n > current.length) return reply(interaction, `Pick a number from 1 to ${current.length}. See them with /form view.`);
+
+  const o = interaction.options;
+  const field = current[n - 1];
+  const changes = {
+    label: o.getString('label')?.trim(),
+    type: o.getString('type') ?? undefined,
+    required: o.getBoolean('required') ?? undefined,
+    add_to_ticket: o.getBoolean('add_to_ticket') ?? undefined,
+    show_in_vouch: o.getBoolean('show_in_vouch') ?? undefined,
+  };
+  const hint = o.getString('hint');
+  if (hint !== null) changes.hint = hint.trim() === '-' ? undefined : hint.trim();
+  const options = o.getString('options');
+  if (options !== null) changes.options = form.parseOptions(options);
+
+  const given = Object.entries(changes).filter(([k, v]) => v !== undefined || (k === 'hint' && hint !== null));
+  if (!given.length) return reply(interaction, 'Nothing to change. Pick at least one option, like label or type.');
+  for (const [k, v] of given) field[k] = v;
+
+  const problem = form.validateField(field);
+  if (problem) return reply(interaction, problem);
+
+  current[n - 1] = field;
+  const updated = await db.updateForm(interaction.guildId, { fields: current });
+  return reply(interaction, overview(updated, `Updated question ${n}.`));
 }
 
 async function remove(interaction) {
@@ -108,26 +137,70 @@ async function previewSubmit(interaction) {
   return reply(interaction, { embeds: [embed(lines.join('\n'), 'Preview only, no ticket was opened')], allowedMentions: { parse: [] } });
 }
 
-async function vouchChannel(interaction) {
-  if (!(await needConfig(interaction))) return;
-  const channel = interaction.options.getChannel('channel');
-  if (!channel) {
-    await db.setVouchChannel(interaction.guildId, null);
-    return reply(interaction, 'Vouches are off. Closed tickets will not ask for a vouch.');
+// /vouch-settings: where vouches go and how the card reads. With no options it just shows a sample.
+async function vouchSettings(interaction) {
+  const config = await needConfig(interaction);
+  if (!config) return;
+  const o = interaction.options;
+  const changes = {};
+  const notes = [];
+
+  if (o.getBoolean('off')) {
+    changes.vouch_channel_id = null;
+    notes.push('Vouches are off. Closed tickets will not ask for a vouch.');
+  } else {
+    const channel = o.getChannel('channel');
+    if (channel) {
+      const missing = missingPerms(channel, interaction.guild.members.me, [
+        [P.ViewChannel, 'View Channel'], [P.SendMessages, 'Send Messages'], [P.EmbedLinks, 'Embed Links'],
+      ]);
+      if (missing.length) return reply(interaction, `I am missing these permissions in ${channel}: ${missing.join(', ')}`);
+      changes.vouch_channel_id = channel.id;
+    }
   }
-  const missing = missingPerms(channel, interaction.guild.members.me, [
-    [P.ViewChannel, 'View Channel'], [P.SendMessages, 'Send Messages'], [P.EmbedLinks, 'Embed Links'],
-  ]);
-  if (missing.length) return reply(interaction, `I am missing these permissions in ${channel}: ${missing.join(', ')}`);
-  await db.setVouchChannel(interaction.guildId, channel.id);
-  return reply(interaction, `Vouches will be posted in ${channel}. After a ticket closes, the person who opened it gets a DM to rate the staff member who handled it.`);
+  const text = (name) => {
+    const v = o.getString(name);
+    if (v === null) return undefined;
+    return v.trim() === '-' ? null : v.trim();
+  };
+  changes.vouch_title = text('title');
+  changes.vouch_staff_label = text('staff_label');
+  changes.vouch_customer_label = text('customer_label');
+
+  const updated = await db.updateConfig(interaction.guildId, changes);
+  const l = cardLabels(updated);
+  const shown = form.formOf(updated).fields.filter((f) => f.show_in_vouch);
+  const info = [
+    ...notes,
+    `Channel: ${updated.vouch_channel_id ? `<#${updated.vouch_channel_id}>` : 'off'}`,
+    `Title: ${l.title}`,
+    `Staff label: ${l.staff}`,
+    `Customer label: ${l.customer}`,
+    `Form answers shown: ${shown.length ? shown.map((f) => f.label).join(', ') : 'none (use /form edit show_in_vouch:True)'}`,
+    `Claim required before close: ${updated.require_claim ? 'yes' : 'no'} (change with /settings)`,
+    '',
+    'Sample card:',
+  ];
+  const sample = buildVouchCard({
+    config: updated,
+    ticketNumber: 1,
+    rating: 5,
+    message: 'Fast and safe trade, thank you.',
+    authorId: interaction.user.id,
+    targetId: interaction.client.user.id,
+    targetUser: interaction.client.user,
+    total: 1,
+    vouchId: 1,
+    answers: shown.map((f) => ({ label: f.label, value: f.type === 'user' ? `<@${interaction.user.id}>` : '(answer)' })),
+  });
+  return reply(interaction, { embeds: [embed(info.join('\n'), 'Vouch settings'), sample], allowedMentions: { parse: [] } });
 }
 
-const subcommands = { view, toggle, title, add, remove, reset };
+const subcommands = { view, toggle, title, add, edit, remove, reset };
 
 module.exports = {
   form: (interaction) => subcommands[interaction.options.getSubcommand()](interaction),
   preview,
   previewSubmit,
-  vouchChannel,
+  vouchSettings,
 };

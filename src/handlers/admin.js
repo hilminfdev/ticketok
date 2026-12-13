@@ -48,7 +48,7 @@ async function setup(interaction) {
         `Vouch channel: ${config.vouch_channel_id ? `<#${config.vouch_channel_id}>` : 'not set'}`,
         '',
         'Next: run **/panel** in the channel where members should open tickets.',
-        'Optional: change the questions members answer with **/form**, and the vouch channel with **/vouch-channel**.',
+        'Optional: change the questions with **/form**, and the vouch channel and card with **/vouch-settings**.',
       ].join('\n'),
       'Setup saved',
     )],
@@ -56,15 +56,18 @@ async function setup(interaction) {
 }
 
 async function settings(interaction) {
-  const c = await db.getConfig(interaction.guildId);
+  let c = await db.getConfig(interaction.guildId);
   if (!c) return reply(interaction, 'Nothing set up yet. Run **/setup** first.');
+  const requireClaim = interaction.options.getBoolean('require_claim');
+  if (requireClaim !== null) c = await db.updateConfig(interaction.guildId, { require_claim: requireClaim });
   return reply(interaction, {
     embeds: [embed(
       [
         `Category: ${c.category_id ? `<#${c.category_id}>` : 'not set'}`,
         `Support role: ${c.support_role_id ? `<@&${c.support_role_id}>` : 'not set'}`,
         `Log channel: ${c.log_channel_id ? `<#${c.log_channel_id}>` : 'not set'}`,
-        `Vouch channel: ${c.vouch_channel_id ? `<#${c.vouch_channel_id}>` : 'not set'}`,
+        `Vouch channel: ${c.vouch_channel_id ? `<#${c.vouch_channel_id}>` : 'not set'} (see /vouch-settings)`,
+        `Claim required before close: ${c.require_claim ? 'yes' : 'no'}`,
         `Ticket form: ${form.formOf(c).enabled ? `on, ${form.formOf(c).fields.length} question(s)` : 'off'} (see /form view)`,
         `Tickets created: ${c.ticket_counter}`,
       ].join('\n'),
@@ -102,9 +105,9 @@ async function help(interaction) {
         '**Admins**',
         '`/setup` set the ticket category, support role, log channel and vouch channel',
         '`/panel` post the Create Ticket button',
-        '`/settings` see the current setup',
-        '`/form` turn the ticket form on or off, change its title and questions (text, member, dropdown)',
-        '`/vouch-channel` choose where vouches are posted, or turn vouches off',
+        '`/settings` see the current setup, and make claiming required before close',
+        '`/form` turn the ticket form on or off, add, edit or remove questions (text, member, dropdown)',
+        '`/vouch-settings` vouch channel, card title and labels (for example Middleman), with a sample card',
         '`/vouch-remove` delete a vouch by ID',
         '',
         '**Inside a ticket**',

@@ -65,6 +65,15 @@ async function init() {
     ALTER TABLE guild_config ADD COLUMN IF NOT EXISTS form_title TEXT;
     ALTER TABLE guild_config ADD COLUMN IF NOT EXISTS form_fields JSONB;
 
+    -- Ticket and vouch options.
+    ALTER TABLE guild_config ADD COLUMN IF NOT EXISTS require_claim BOOLEAN NOT NULL DEFAULT false;
+    ALTER TABLE guild_config ADD COLUMN IF NOT EXISTS vouch_title TEXT;
+    ALTER TABLE guild_config ADD COLUMN IF NOT EXISTS vouch_staff_label TEXT;
+    ALTER TABLE guild_config ADD COLUMN IF NOT EXISTS vouch_customer_label TEXT;
+
+    -- Form answers given when the ticket was opened: [{ id, label, value }].
+    ALTER TABLE tickets ADD COLUMN IF NOT EXISTS answers JSONB;
+
     -- Each vouch belongs to one closed ticket, and a ticket can only be vouched once.
     ALTER TABLE vouches ADD COLUMN IF NOT EXISTS ticket_id INTEGER;
     CREATE UNIQUE INDEX IF NOT EXISTS vouches_one_per_ticket ON vouches (ticket_id) WHERE ticket_id IS NOT NULL;
@@ -94,10 +103,16 @@ async function saveConfig(guildId, { categoryId, supportRoleId, logChannelId, vo
   return rows[0];
 }
 
-async function setVouchChannel(guildId, channelId) {
+// Simple per-server options that can be changed one at a time.
+const EDITABLE = ['vouch_channel_id', 'vouch_title', 'vouch_staff_label', 'vouch_customer_label', 'require_claim'];
+
+async function updateConfig(guildId, changes) {
+  const keys = Object.keys(changes).filter((k) => EDITABLE.includes(k) && changes[k] !== undefined);
+  if (!keys.length) return getConfig(guildId);
+  const sets = keys.map((k, i) => `${k} = $${i + 2}`);
   const { rows } = await query(
-    'UPDATE guild_config SET vouch_channel_id = $2, updated_at = now() WHERE guild_id = $1 RETURNING *',
-    [guildId, channelId],
+    `UPDATE guild_config SET ${sets.join(', ')}, updated_at = now() WHERE guild_id = $1 RETURNING *`,
+    [guildId, ...keys.map((k) => changes[k])],
   );
   return rows[0] || null;
 }
@@ -139,7 +154,7 @@ async function getTicketByChannel(channelId) {
 }
 
 // Reserves a ticket number and an "open" row. Returns null if the user already has an open ticket.
-async function createTicket(guildId, userId, reason) {
+async function createTicket(guildId, userId, reason, answers = null) {
   const client = await pool.connect();
   try {
     await client.query('BEGIN');
@@ -150,8 +165,8 @@ async function createTicket(guildId, userId, reason) {
     if (!counter.rows[0]) throw new Error('Server is not set up');
     const number = counter.rows[0].ticket_counter;
     const { rows } = await client.query(
-      'INSERT INTO tickets (guild_id, user_id, number, reason) VALUES ($1, $2, $3, $4) RETURNING *',
-      [guildId, userId, number, reason],
+      'INSERT INTO tickets (guild_id, user_id, number, reason, answers) VALUES ($1, $2, $3, $4, $5::jsonb) RETURNING *',
+      [guildId, userId, number, reason, answers ? JSON.stringify(answers) : null],
     );
     await client.query('COMMIT');
     return rows[0];
@@ -258,7 +273,7 @@ module.exports = {
   init,
   getConfig,
   saveConfig,
-  setVouchChannel,
+  updateConfig,
   updateForm,
   deleteGuildData,
   getOpenTicketByUser,

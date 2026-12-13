@@ -4,8 +4,9 @@ const db = require('./db');
 const config = require('./config');
 
 const TABLES = {
-  guild_config: ['guild_id', 'category_id', 'support_role_id', 'log_channel_id', 'vouch_channel_id', 'ticket_counter', 'form_enabled', 'form_title', 'form_fields', 'updated_at'],
-  tickets: ['id', 'guild_id', 'channel_id', 'user_id', 'number', 'reason', 'status', 'claimed_by', 'closed_by', 'created_at', 'closed_at'],
+  guild_config: ['guild_id', 'category_id', 'support_role_id', 'log_channel_id', 'vouch_channel_id', 'ticket_counter', 'form_enabled', 'form_title', 'form_fields',
+    'require_claim', 'vouch_title', 'vouch_staff_label', 'vouch_customer_label', 'updated_at'],
+  tickets: ['id', 'guild_id', 'channel_id', 'user_id', 'number', 'reason', 'answers', 'status', 'claimed_by', 'closed_by', 'created_at', 'closed_at'],
   vouches: ['id', 'guild_id', 'target_id', 'author_id', 'rating', 'message', 'channel_id', 'message_id', 'ticket_id', 'created_at'],
 };
 

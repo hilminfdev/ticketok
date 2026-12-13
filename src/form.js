@@ -94,7 +94,7 @@ function readAnswers(config, fields) {
     } catch {
       value = null; // the form changed while this member had it open
     }
-    answers.push({ label: f.label, value });
+    answers.push({ id: f.id, label: f.label, value });
   }
   return { answers, addUsers };
 }
@@ -109,9 +109,42 @@ function describeField(f, i) {
   const bits = [TYPES[f.type] ?? f.type, f.required ? 'required' : 'optional'];
   if (f.type === 'user') bits.push(f.add_to_ticket === false ? 'not added to ticket' : 'added to ticket');
   if (f.type === 'choice') bits.push(`options: ${f.options.join(', ')}`);
+  if (f.show_in_vouch) bits.push('shown in vouch');
   return `**${i + 1}. ${f.label}**\n${bits.join('  |  ')}${f.hint ? `\nHint: ${f.hint}` : ''}`;
 }
 
+// Answers from a ticket that the server chose to show on its vouch card.
+// Uses the current form, so turning show_in_vouch on or off also applies to tickets already open.
+function answersForVouch(config, ticket) {
+  const shown = new Map(formOf(config).fields.filter((f) => f.show_in_vouch).map((f) => [f.id, f.label]));
+  const answers = Array.isArray(ticket?.answers) ? ticket.answers : [];
+  return answers.filter((a) => shown.has(a.id) && a.value).map((a) => ({ label: shown.get(a.id), value: a.value }));
+}
+
+// Checks and cleans a field after /form add or /form edit. Returns an error message, or null if fine.
+function validateField(field) {
+  if (!TYPES[field.type]) return 'Unknown answer type.';
+  if (!field.label) return 'The question cannot be empty.';
+  if (field.type === 'choice') {
+    if (!field.options?.length) return 'A Dropdown needs options, separated by commas. Example: `Buy, Sell, Trade`';
+    if (field.options.length > 25) return 'A Dropdown can have at most 25 options.';
+    if (field.options.some((o) => o.length > 100)) return 'Each option can be at most 100 characters.';
+  } else {
+    delete field.options;
+  }
+  if (field.type === 'user') field.add_to_ticket = field.add_to_ticket ?? true;
+  else delete field.add_to_ticket;
+  if (!field.hint) delete field.hint;
+  return null;
+}
+
+function parseOptions(raw) {
+  return [...new Set(String(raw ?? '').split(',').map((o) => o.trim()).filter(Boolean))];
+}
+
 module.exports = {
+  answersForVouch,
+  validateField,
+  parseOptions,
   MAX_FIELDS, DEFAULT_TITLE, DEFAULT_FIELDS, TYPES, formOf, newFieldId, buildModal, readAnswers, answersText, describeField,
 };

@@ -24,7 +24,7 @@ const commandHandlers = {
   settings: admin.settings,
   panel: admin.panel,
   form: formCmd.form,
-  'vouch-channel': formCmd.vouchChannel,
+  'vouch-settings': formCmd.vouchSettings,
   help: admin.help,
   close: (i) => tickets.close(i, i.options.getString('reason')),
   claim: tickets.claim,

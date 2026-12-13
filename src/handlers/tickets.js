@@ -53,7 +53,7 @@ async function create(interaction) {
     : { answers: [], addUsers: [] };
   const extraUsers = [...new Set(addUsers)].filter((id) => id !== interaction.user.id && id !== guild.members.me.id);
 
-  const ticket = await db.createTicket(guild.id, interaction.user.id, form.answersText(answers));
+  const ticket = await db.createTicket(guild.id, interaction.user.id, form.answersText(answers), answers.length ? answers : null);
   if (!ticket) {
     const open = await db.getOpenTicketByUser(guild.id, interaction.user.id);
     return interaction.editReply(open?.channel_id ? `You already have an open ticket: <#${open.channel_id}>` : 'You already have an open ticket.');
@@ -140,10 +140,16 @@ async function addOrRemove(interaction, add) {
 }
 
 // Close button: ask to confirm. /close: close straight away.
+// When a server requires claiming, staff must claim before closing. The opener can still cancel their own ticket.
+function claimBlocksClose(ctx, interaction) {
+  return Boolean(ctx.config?.require_claim && !ctx.ticket.claimed_by && interaction.user.id !== ctx.ticket.user_id);
+}
+
 async function askClose(interaction) {
   const ctx = await ticketContext(interaction);
   if (!ctx) return;
   if (!ctx.staff && interaction.user.id !== ctx.ticket.user_id) return reply(interaction, 'You cannot close this ticket.');
+  if (claimBlocksClose(ctx, interaction)) return reply(interaction, 'Claim this ticket first, then close it.');
 
   const row = new ActionRowBuilder().addComponents(
     new ButtonBuilder().setCustomId('ticket:close-confirm').setLabel('Close ticket').setStyle(ButtonStyle.Danger),
@@ -157,6 +163,7 @@ async function close(interaction, reason) {
   if (!ctx) return;
   const { ticket, config } = ctx;
   if (!ctx.staff && interaction.user.id !== ticket.user_id) return reply(interaction, 'You cannot close this ticket.');
+  if (claimBlocksClose(ctx, interaction)) return reply(interaction, 'Claim this ticket first, then close it.');
 
   const closed = await db.closeTicket(ticket.id, interaction.user.id);
   if (!closed) return reply(interaction, 'This ticket is already being closed.');
