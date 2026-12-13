@@ -1,53 +1,147 @@
-const { PermissionFlagsBits: P } = require('discord.js');
+const {
+  ActionRowBuilder, ButtonBuilder, ButtonStyle, ModalBuilder, TextInputBuilder, TextInputStyle,
+  PermissionFlagsBits: P,
+} = require('discord.js');
 const db = require('../db');
 const { embed, reply, stars, missingPerms } = require('../util');
 
-const COOLDOWN_HOURS = 24;
+// How long the opener has to leave a vouch after the ticket is closed.
+const VOUCH_WINDOW_DAYS = 7;
 
-async function vouch(interaction) {
-  const target = interaction.options.getUser('user', true);
-  const rating = interaction.options.getInteger('rating', true);
-  const message = interaction.options.getString('message', true).trim();
+// The person being vouched for: whoever claimed the ticket, or else the staff member who closed it.
+function vouchTarget(ticket) {
+  const id = ticket.claimed_by || ticket.closed_by;
+  if (!id || id === ticket.user_id) return null;
+  return id;
+}
 
-  if (target.id === interaction.user.id) return reply(interaction, 'You cannot vouch for yourself.');
-  if (target.bot) return reply(interaction, 'You cannot vouch for a bot.');
+// Called when a ticket closes. DMs the opener a 1-5 rating prompt.
+// Returns 'sent', 'dm-closed' or 'skipped' (no vouch channel, or nobody from staff handled it).
+async function requestVouch(guild, ticket, config) {
+  const targetId = vouchTarget(ticket);
+  if (!config?.vouch_channel_id || !targetId) return 'skipped';
 
-  const config = await db.getConfig(interaction.guildId);
-  if (!config?.vouch_channel_id) return reply(interaction, 'Vouches are not set up here. An admin can add a vouch channel with /setup.');
+  const [opener, target] = await Promise.all([
+    guild.client.users.fetch(ticket.user_id).catch(() => null),
+    guild.client.users.fetch(targetId).catch(() => null),
+  ]);
+  if (!opener || !target) return 'skipped';
 
-  const channel = await interaction.guild.channels.fetch(config.vouch_channel_id).catch(() => null);
-  if (!channel) return reply(interaction, 'The vouch channel no longer exists. Ask an admin to run /setup again.');
-  const missing = missingPerms(channel, interaction.guild.members.me, [
+  const row = new ActionRowBuilder().addComponents(
+    [1, 2, 3, 4, 5].map((n) =>
+      new ButtonBuilder()
+        .setCustomId(`vouch:rate:${ticket.id}:${n}`)
+        .setLabel(`${n} ★`)
+        .setStyle(n >= 4 ? ButtonStyle.Primary : ButtonStyle.Secondary)),
+  );
+  const card = embed(
+    [
+      `Your ticket #${ticket.number} in **${guild.name}** was handled by **${target.username}**.`,
+      'How did it go? Pick a rating, then write a short review. It will be posted in the server\'s vouch channel.',
+      '',
+      `You can do this within ${VOUCH_WINDOW_DAYS} days.`,
+    ].join('\n'),
+    'Rate your support',
+  );
+
+  try {
+    await opener.send({ embeds: [card], components: [row] });
+    return 'sent';
+  } catch {
+    return 'dm-closed';
+  }
+}
+
+// Checks that the button or form belongs to this user, the ticket is closed, still in time, and not vouched yet.
+async function loadVouchable(interaction, ticketId) {
+  const ticket = await db.getTicket(ticketId);
+  if (!ticket || ticket.user_id !== interaction.user.id) {
+    await reply(interaction, 'This vouch request is not for you.');
+    return null;
+  }
+  if (ticket.status !== 'closed' || !ticket.closed_at) {
+    await reply(interaction, 'This ticket is not closed yet.');
+    return null;
+  }
+  const ageDays = (Date.now() - new Date(ticket.closed_at).getTime()) / 86_400_000;
+  if (ageDays > VOUCH_WINDOW_DAYS) {
+    await reply(interaction, 'This vouch request has expired.');
+    return null;
+  }
+  if (await db.getVouchByTicket(ticket.id)) {
+    await reply(interaction, 'You already left a vouch for this ticket.');
+    return null;
+  }
+  return ticket;
+}
+
+async function rateButton(interaction) {
+  const [, , ticketId, rating] = interaction.customId.split(':');
+  const ticket = await loadVouchable(interaction, Number(ticketId));
+  if (!ticket) return;
+
+  const modal = new ModalBuilder()
+    .setCustomId(`vouch:modal:${ticket.id}:${Number(rating)}`)
+    .setTitle(`${stars(Number(rating))}  Ticket #${ticket.number}`)
+    .addComponents(
+      new ActionRowBuilder().addComponents(
+        new TextInputBuilder()
+          .setCustomId('message')
+          .setLabel('Your review')
+          .setPlaceholder('What went well, or what could be better?')
+          .setStyle(TextInputStyle.Paragraph)
+          .setMinLength(3)
+          .setMaxLength(500)
+          .setRequired(true),
+      ),
+    );
+  return interaction.showModal(modal);
+}
+
+async function submitVouch(interaction) {
+  const [, , ticketId, ratingText] = interaction.customId.split(':');
+  const rating = Number(ratingText);
+  if (!Number.isInteger(rating) || rating < 1 || rating > 5) return reply(interaction, 'Invalid rating.');
+
+  const ticket = await loadVouchable(interaction, Number(ticketId));
+  if (!ticket) return;
+
+  const guild = interaction.client.guilds.cache.get(ticket.guild_id);
+  const config = await db.getConfig(ticket.guild_id);
+  const targetId = vouchTarget(ticket);
+  const channel = guild && config?.vouch_channel_id
+    ? await guild.channels.fetch(config.vouch_channel_id).catch(() => null)
+    : null;
+  if (!guild || !targetId || !channel) return reply(interaction, 'Vouches are no longer set up in that server, so this could not be posted.');
+
+  const missing = missingPerms(channel, guild.members.me, [
     [P.ViewChannel, 'View Channel'], [P.SendMessages, 'Send Messages'], [P.EmbedLinks, 'Embed Links'],
   ]);
-  if (missing.length) return reply(interaction, `I cannot post in ${channel} (missing: ${missing.join(', ')}).`);
+  if (missing.length) return reply(interaction, 'I cannot post in that server\'s vouch channel right now. Please tell a server admin.');
 
-  const last = await db.lastVouch(interaction.guildId, interaction.user.id, target.id);
-  if (last) {
-    const hoursAgo = (Date.now() - new Date(last.created_at).getTime()) / 3_600_000;
-    if (hoursAgo < COOLDOWN_HOURS) {
-      const next = Math.floor(new Date(last.created_at).getTime() / 1000) + COOLDOWN_HOURS * 3600;
-      return reply(interaction, `You already vouched for ${target} recently. You can vouch again <t:${next}:R>.`);
-    }
-  }
+  const message = interaction.fields.getTextInputValue('message').trim();
+  const saved = await db.addVouch(ticket.guild_id, targetId, interaction.user.id, rating, message, ticket.id);
+  if (!saved) return reply(interaction, 'You already left a vouch for this ticket.');
 
-  const saved = await db.addVouch(interaction.guildId, target.id, interaction.user.id, rating, message);
-  const stats = await db.vouchStats(interaction.guildId, target.id);
-
+  const target = await interaction.client.users.fetch(targetId).catch(() => null);
+  const stats = await db.vouchStats(ticket.guild_id, targetId);
+  const name = target?.username ?? 'staff';
   const card = embed(message)
-    .setAuthor({ name: `Vouch for ${target.username}`, iconURL: target.displayAvatarURL() })
+    .setAuthor({ name: `Vouch for ${name}`, iconURL: target?.displayAvatarURL() })
     .addFields(
       { name: 'Rating', value: `${stars(rating)}  (${rating}/5)`, inline: true },
-      { name: 'From', value: `${interaction.user}`, inline: true },
-      { name: 'For', value: `${target}`, inline: true },
+      { name: 'From', value: `<@${interaction.user.id}>`, inline: true },
+      { name: 'For', value: `<@${targetId}>`, inline: true },
     )
-    .setFooter({ text: `Vouch ID ${saved.id}  |  ${target.username} now has ${stats.total} vouch${stats.total === 1 ? '' : 'es'}` })
+    .setFooter({ text: `Ticket #${ticket.number}  |  Vouch ID ${saved.id}  |  ${name} now has ${stats.total} vouch${stats.total === 1 ? '' : 'es'}` })
     .setTimestamp();
 
   const posted = await channel.send({ embeds: [card], allowedMentions: { parse: [] } });
   await db.setVouchMessage(saved.id, channel.id, posted.id);
 
-  return reply(interaction, `Thanks, your vouch was posted in ${channel}.`);
+  const thanks = { embeds: [embed(`Thanks. Your ${rating}/5 vouch for **${name}** was posted in **${guild.name}**.`, 'Vouch posted')], components: [] };
+  if (interaction.isFromMessage()) return interaction.update(thanks);
+  return reply(interaction, thanks);
 }
 
 async function vouches(interaction) {
@@ -91,4 +185,4 @@ async function remove(interaction) {
   return reply(interaction, `Vouch ${id} (from <@${removed.author_id}> for <@${removed.target_id}>) was deleted.`);
 }
 
-module.exports = { vouch, vouches, top, remove };
+module.exports = { requestVouch, rateButton, submitVouch, vouches, top, remove };

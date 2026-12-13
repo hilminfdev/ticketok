@@ -9,7 +9,7 @@ A simple Discord ticket and vouch bot. One bot, many servers: every server keeps
 - Claim, add/remove users, close with confirmation
 - HTML transcript posted to the log channel on close
 - One open ticket per user
-- Vouches with a 1-5 rating, vouch channel, stats and leaderboard
+- Vouches only from real tickets: when a ticket closes, the person who opened it gets a DM to rate the staff member who handled it (1-5 plus a short review, one vouch per ticket, within 7 days)
 - Daily database backup sent to the owner by DM, kept for 30 days, with `/restore`
 - Server data is deleted when the bot is removed
 
@@ -22,7 +22,6 @@ A simple Discord ticket and vouch bot. One bot, many servers: every server keeps
 | `/settings` | Manage Server | Show the current setup |
 | `/claim` `/add` `/remove` | Support role | Inside a ticket |
 | `/close` | Ticket creator or support | Close and save a transcript |
-| `/vouch` | Everyone | Vouch for someone (once per person every 24 hours) |
 | `/vouches` `/vouch-top` | Everyone | See vouches |
 | `/vouch-remove` | Manage Server | Delete a vouch by ID |
 | `/backup` `/restore` | Bot owner only | Used in DMs with the bot; refuse everyone except `OWNER_ID` |
@@ -73,6 +72,8 @@ Every push to `main` redeploys the bot automatically.
 2. `/panel` in the channel where members should open tickets.
 
 `/setup` checks the bot's permissions and tells you exactly what is missing.
+
+Vouches need a vouch channel in `/setup`. The vouch goes to whoever claimed the ticket, or the staff member who closed it if nobody claimed it. If the opener closes their own unclaimed ticket, no vouch is requested.
 
 ## Backups
 

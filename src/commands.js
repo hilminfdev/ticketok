@@ -65,16 +65,6 @@ const publicCommands = [
     .addUserOption((o) => o.setName('user').setDescription('User to remove').setRequired(true)),
 
   new SlashCommandBuilder()
-    .setName('vouch')
-    .setDescription('Leave a vouch for someone')
-    .setContexts(guildOnly)
-    .addUserOption((o) => o.setName('user').setDescription('Who you are vouching for').setRequired(true))
-    .addIntegerOption((o) =>
-      o.setName('rating').setDescription('1 to 5 stars').setRequired(true).setMinValue(1).setMaxValue(5))
-    .addStringOption((o) =>
-      o.setName('message').setDescription('What went well').setRequired(true).setMinLength(3).setMaxLength(500)),
-
-  new SlashCommandBuilder()
     .setName('vouches')
     .setDescription("See someone's vouches")
     .setContexts(guildOnly)

@@ -35,7 +35,7 @@
     <ul>
       <li><strong>Server settings:</strong> the server ID, ticket category ID, support role ID, log channel ID, and the last ticket number. Admins provide these with the <code>/setup</code> command.</li>
       <li><strong>Ticket data:</strong> the ticket number, ticket channel ID, the user ID of the ticket creator, the user ID of the staff member who claimed it, the reason entered when opening the ticket, the ticket status (open or closed), and when it was opened and closed.</li>
-      <li><strong>Vouches:</strong> the user ID of the person giving the vouch, the user ID of the person receiving it, the rating (1 to 5), the message written, the ID of the posted vouch message, and when it was made. Vouches are posted publicly in the vouch channel the server admins chose, and admins can delete any vouch with <code>/vouch-remove</code>.</li>
+      <li><strong>Vouches:</strong> the user ID of the person who opened the ticket and gave the vouch, the user ID of the staff member who handled the ticket, the ticket it belongs to, the rating (1 to 5), the review written, the ID of the posted vouch message, and when it was made. Vouches are posted publicly in the vouch channel the server admins chose, and admins can delete any vouch with <code>/vouch-remove</code>.</li>
     </ul>
     <p>We do <strong>not</strong> store conversation content in our database, and we do not store email addresses, IP addresses, or payment details.</p>
 
@@ -47,7 +47,8 @@
       <li>To open, manage, and close tickets.</li>
       <li>To apply each server's own settings.</li>
       <li>To show vouch totals, averages, and leaderboards within the same server.</li>
-      <li>To prevent abuse, such as limiting each user to one open ticket and one vouch per person every 24 hours.</li>
+      <li>To ask the person who opened a ticket, by direct message after it closes, to rate the staff member who handled it.</li>
+      <li>To prevent abuse, such as limiting each user to one open ticket and each ticket to one vouch.</li>
       <li>To fix bugs and keep the bot running.</li>
     </ul>
     <p>We do not sell, rent, or share data with anyone for advertising or any other purpose.</p>

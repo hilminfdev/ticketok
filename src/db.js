@@ -59,6 +59,10 @@ async function init() {
       created_at  TIMESTAMPTZ NOT NULL DEFAULT now()
     );
     CREATE INDEX IF NOT EXISTS vouches_target ON vouches (guild_id, target_id);
+
+    -- Each vouch belongs to one closed ticket, and a ticket can only be vouched once.
+    ALTER TABLE vouches ADD COLUMN IF NOT EXISTS ticket_id INTEGER;
+    CREATE UNIQUE INDEX IF NOT EXISTS vouches_one_per_ticket ON vouches (ticket_id) WHERE ticket_id IS NOT NULL;
   `);
 }
 
@@ -158,22 +162,29 @@ async function closeTicket(ticketId, userId) {
 
 // ---------- vouches ----------
 
-async function lastVouch(guildId, authorId, targetId) {
-  const { rows } = await query(
-    `SELECT * FROM vouches WHERE guild_id = $1 AND author_id = $2 AND target_id = $3
-     ORDER BY created_at DESC LIMIT 1`,
-    [guildId, authorId, targetId],
-  );
+async function getTicket(ticketId) {
+  const { rows } = await query('SELECT * FROM tickets WHERE id = $1', [ticketId]);
   return rows[0] || null;
 }
 
-async function addVouch(guildId, targetId, authorId, rating, message) {
-  const { rows } = await query(
-    `INSERT INTO vouches (guild_id, target_id, author_id, rating, message)
-     VALUES ($1, $2, $3, $4, $5) RETURNING *`,
-    [guildId, targetId, authorId, rating, message],
-  );
-  return rows[0];
+async function getVouchByTicket(ticketId) {
+  const { rows } = await query('SELECT * FROM vouches WHERE ticket_id = $1', [ticketId]);
+  return rows[0] || null;
+}
+
+// Returns null if this ticket already has a vouch.
+async function addVouch(guildId, targetId, authorId, rating, message, ticketId) {
+  try {
+    const { rows } = await query(
+      `INSERT INTO vouches (guild_id, target_id, author_id, rating, message, ticket_id)
+       VALUES ($1, $2, $3, $4, $5, $6) RETURNING *`,
+      [guildId, targetId, authorId, rating, message, ticketId],
+    );
+    return rows[0];
+  } catch (err) {
+    if (err.code === '23505') return null;
+    throw err;
+  }
 }
 
 async function setVouchMessage(vouchId, channelId, messageId) {
@@ -227,7 +238,8 @@ module.exports = {
   deleteTicket,
   claimTicket,
   closeTicket,
-  lastVouch,
+  getTicket,
+  getVouchByTicket,
   addVouch,
   setVouchMessage,
   vouchStats,

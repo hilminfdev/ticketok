@@ -108,7 +108,7 @@ async function help(interaction) {
         '`/close` close the ticket and save a transcript',
         '',
         '**Vouches**',
-        '`/vouch` leave a vouch with a 1-5 rating',
+        'When a ticket closes, the person who opened it gets a DM to rate the staff member who handled it (1-5 and a short review). One vouch per ticket.',
         '`/vouches` see anyone\'s vouches',
         '`/vouch-top` most vouched members',
       ].join('\n'),

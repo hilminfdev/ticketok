@@ -6,7 +6,7 @@ const config = require('./config');
 const TABLES = {
   guild_config: ['guild_id', 'category_id', 'support_role_id', 'log_channel_id', 'vouch_channel_id', 'ticket_counter', 'updated_at'],
   tickets: ['id', 'guild_id', 'channel_id', 'user_id', 'number', 'reason', 'status', 'claimed_by', 'closed_by', 'created_at', 'closed_at'],
-  vouches: ['id', 'guild_id', 'target_id', 'author_id', 'rating', 'message', 'channel_id', 'message_id', 'created_at'],
+  vouches: ['id', 'guild_id', 'target_id', 'author_id', 'rating', 'message', 'channel_id', 'message_id', 'ticket_id', 'created_at'],
 };
 
 async function exportData() {

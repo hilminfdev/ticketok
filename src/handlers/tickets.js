@@ -5,6 +5,7 @@ const {
 const db = require('../db');
 const { embed, reply, isStaff, ticketName, ephemeral } = require('../util');
 const { buildTranscript } = require('../transcript');
+const { requestVouch } = require('./vouches');
 
 const USER_PERMS = [P.ViewChannel, P.SendMessages, P.ReadMessageHistory, P.AttachFiles, P.EmbedLinks];
 const STAFF_PERMS = [...USER_PERMS, P.ManageMessages];
@@ -175,14 +176,19 @@ async function close(interaction, reason) {
     console.error('[tickets] Transcript failed:', err.message);
   }
 
+  // Ask the opener to rate the staff member who handled the ticket (by DM).
+  const vouchStatus = await requestVouch(interaction.guild, closed, config).catch(() => 'dm-closed');
+  const vouchNote = { sent: 'Sent to the opener by DM', 'dm-closed': 'Could not DM the opener', skipped: 'Not sent' }[vouchStatus];
+
   const log = config?.log_channel_id ? await interaction.guild.channels.fetch(config.log_channel_id).catch(() => null) : null;
   if (log) {
     const summary = embed(null, `Ticket #${ticket.number} closed`).addFields(
       { name: 'Opened by', value: `<@${ticket.user_id}>`, inline: true },
       { name: 'Closed by', value: `${interaction.user}`, inline: true },
-      { name: 'Claimed by', value: ticket.claimed_by ? `<@${ticket.claimed_by}>` : 'Nobody', inline: true },
+      { name: 'Claimed by', value: closed.claimed_by ? `<@${closed.claimed_by}>` : 'Nobody', inline: true },
       { name: 'Reason opened', value: (ticket.reason || '-').slice(0, 1000) },
       { name: 'Reason closed', value: (reason || '-').slice(0, 1000) },
+      { name: 'Vouch request', value: vouchNote },
     ).setTimestamp();
     if (transcript) summary.setFooter({ text: `${transcript.count} messages in transcript` });
     await log.send({ embeds: [summary], files: transcript ? [transcript.file] : [] }).catch((err) =>

@@ -27,7 +27,6 @@ const commandHandlers = {
   claim: tickets.claim,
   add: (i) => tickets.addOrRemove(i, true),
   remove: (i) => tickets.addOrRemove(i, false),
-  vouch: vouches.vouch,
   vouches: vouches.vouches,
   'vouch-top': vouches.top,
   'vouch-remove': vouches.remove,
@@ -42,6 +41,8 @@ const componentHandlers = {
   'ticket:close': tickets.askClose,
   'ticket:close-confirm': (i) => tickets.close(i, null),
   'ticket:close-cancel': tickets.cancelClose,
+  'vouch:rate': vouches.rateButton,
+  'vouch:modal': vouches.submitVouch,
 };
 
 client.once(Events.ClientReady, async (c) => {
@@ -63,11 +64,17 @@ client.once(Events.ClientReady, async (c) => {
 client.on(Events.InteractionCreate, async (interaction) => {
   let handler;
   if (interaction.isChatInputCommand()) handler = commandHandlers[interaction.commandName];
-  else if (interaction.isButton() || interaction.isModalSubmit()) handler = componentHandlers[interaction.customId];
+  else if (interaction.isButton() || interaction.isModalSubmit()) {
+    // Some IDs carry data, like vouch:rate:<ticket>:<stars>. Match on the first two parts.
+    const id = interaction.customId;
+    handler = componentHandlers[id] ?? componentHandlers[id.split(':').slice(0, 2).join(':')];
+  }
   if (!handler) return;
 
-  const dmAllowed = ['help', 'backup', 'restore'];
-  if (!interaction.inGuild() && !dmAllowed.includes(interaction.commandName)) {
+  const dmAllowed = interaction.isChatInputCommand()
+    ? ['help', 'backup', 'restore'].includes(interaction.commandName)
+    : interaction.customId.startsWith('vouch:');
+  if (!interaction.inGuild() && !dmAllowed) {
     return reply(interaction, 'Use this inside a server.').catch(() => {});
   }
 
